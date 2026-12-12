@@ -4,10 +4,34 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted (owner, 2026-12-12) |
 | **Date** | 2026-11-22 |
-| **Depends on** | [ADR-01](ADR-01-mission-profile.md) (Accepted in part: sounding rocket, FlatSat; the phase budgets of its §3) |
+| **Depends on** | [ADR-01](ADR-01-mission-profile.md) (Accepted; the phase budgets of its §3, to be recomputed from the reference run) |
 | **Decides** | which faults the flight computer has to survive in which flight phase, which redundancy pattern survives them, who is allowed to fire a pyro channel, and how the computer degrades and recovers |
+
+## Decision (Accepted)
+
+The owner's answers of 2026-12-12 to the eight questions at the end:
+
+1. **P1**, pair-and-spare with lockstep MCUs and an FPGA supervisor, with the fire chain of §5: Ingenuity's
+   pattern, on a rocket. P4 with the same chain is the fallback only if the lockstep F´ port fails (ADR-05).
+2. **RM57L843** (little-endian), the TMS570LC43x's sibling. ADR-03 confirms it can be bought.
+3. **One-fault tolerance** against inadvertent fire, the rocketry standard (§5).
+4. **The MCUs drive the low side** directly, a separate fault containment region from the FPGA's high side.
+5. **Re-arm after an FPGA reconfiguration** only when both channels report the same phase, coast or later,
+   for two consecutive frames.
+6. **The A/B divergence monitor is in:** the FPGA compares both channels' output frames every frame;
+   policy as in §6.
+7. **Power-cycle policy as proposed** (§7): three cycles per channel per flight, exclusion after two
+   faults in 10 s, nothing inside the event windows. Values are targets to tune on the FlatSat.
+8. **A fire pulse cut short by a reconfiguration fires again** after the restore if the channel's
+   continuity still reads intact.
+
+Carried to ADR-03: the owner asked why the design cannot run from flash. On the Cyclone II it cannot: an
+EPCS flash or JTAG only *loads* the design into SRAM configuration cells, so the upset exposure of F7
+stays and the flash is where the 47 to 61 ms reload comes from. A flash-based FPGA (Ingenuity's
+ProASIC3L family) holds its configuration in flash and has no such reload. Whether the EP2C5 flies or
+only serves the FlatSat is ADR-03's question; closeness to Ingenuity is the owner's stated goal.
 
 ## Context
 
@@ -172,8 +196,8 @@ pressure history, so it waits N fresh frames. At 100 Hz the budget holds for N �
 
 A reconfiguration that starts during a fire pulse cuts the pulse short, because every pin returns to its
 pull-up and the high side opens. The pulse is 50 ms by default on Altus Metrum flight computers [15],
-about as long as the reconfiguration itself. Whether the restored interlock fires the channel again when
-its continuity still reads intact is owner decision 8. Two further rules keep the upset survivable: the MCUs must not be
+about as long as the reconfiguration itself. The restored interlock fires the channel again when its
+continuity still reads intact (owner decision 8). Two further rules keep the upset survivable: the MCUs must not be
 reset by the FPGA's reconfiguration (otherwise their estimate is lost; ADR-04 sets the reset line's
 default to "not in reset"), and apogee must be confirmed by the barometer (R3).
 
@@ -230,16 +254,16 @@ inhibit [10].
   high side off defeats both, and the backup altimeter fires instead (R2).
 - **The interlock is diverse from the estimator:** it reads raw pressure and raw high-g acceleration, not
   the MCUs' filtered state. A common-mode estimator bug (F9) cannot fire through it early.
-- **After an FPGA reconfiguration** the interlock comes back disarmed with its latches cleared. Proposed:
-  it re-arms only if both channels report the same phase, coast or later, for two consecutive frames.
+- **After an FPGA reconfiguration** the interlock comes back disarmed with its latches cleared. Decided
+  (owner decision 5): it re-arms only if both channels report the same phase, coast or later, for two consecutive frames.
 
 ## 6. Active and standby state
 
 - **Hot by construction.** Both channels start every frame from the same broadcast and run the same
   deterministic code, so their estimates stay equal without copying, as on Ingenuity.
-- **Divergence monitor (option).** The FPGA compares A's and B's output frames. A mismatch without nERROR
-  means a fault outside the lockstep core, or lost determinism, and two channels cannot say which. Proposed
-  policy: stay on the active channel, log, mark the spare suspect.
+- **Divergence monitor (owner decision 6).** The FPGA compares A's and B's output frames every frame. A
+  mismatch without nERROR means a fault outside the lockstep core, or lost determinism, and two channels
+  cannot say which. Policy: stay on the active channel, log, mark the spare suspect.
 - **Rejoin after a power cycle.** The restarted channel's state is restored from the running one (about
   0.3 to 0.5 KB for a small attitude and altitude filter, *assumption*: 0.41 ms at 10 MHz SPI). A restored
   channel counts as a spare after one second of frames equal to the active channel's (*target*).
@@ -266,7 +290,7 @@ stateDiagram-v2
 | degraded | per phase, on the remaining channel | faulted channel power-cycled and restored, or excluded | rejoin proven, or a second fault |
 | safe | electronic arm open; recovery falls to the backup altimeter | – | landing |
 
-**Power-cycle policy** (*targets* for the owner to set): at most three power cycles per channel per flight;
+**Power-cycle policy** (*targets*, kept by the owner in decision 7): at most three power cycles per channel per flight;
 a channel that faults twice within 10 s stays out; no deliberate power cycle and no rejoin inside the
 apogee window or within 4 s of the main altitude, because a rebooting channel cannot help there and its
 inrush shares the battery with the firing pulse. Every transition is logged (R6) and has its own
@@ -312,18 +336,7 @@ channel in hardware, and keeps the FPGA's job small. It is the flown benchmark.
 
 ## Decision needed from owner
 
-1. Accept P1 with the fire chain of §5 as the baseline, and P4 with the same chain as the fallback if the
-   lockstep port spike fails?
-2. TMS570LC43x as flown (big-endian) or RM57L843 (little-endian)? This can wait for ADR-03.
-3. Inadvertent-fire tolerance: one fault (proposed) or two, as NASA asks of crewed systems?
-4. Low side driven by the MCUs directly (proposed: a separate fault containment region) or by the FPGA?
-5. After an FPGA reconfiguration, re-arm from both channels' agreeing phase reports (proposed), or stay
-   disarmed and leave recovery to the backup altimeter?
-6. Include the A/B divergence monitor, logging first?
-7. Power-cycle policy: three cycles per channel per flight, exclusion after two faults in 10 s, nothing
-   inside the event windows. Keep or change?
-8. A fire pulse cut short by an FPGA reconfiguration: fire again after the restore if the channel's
-   continuity still reads intact, or leave the channel to the backup altimeter?
+None left. The eight questions were answered on 2026-12-12; see Decision (Accepted) at the top.
 
 ## Sources
 
@@ -367,3 +380,4 @@ channel in hardware, and keeps the FPGA's job small. It is the flown benchmark.
 | 2026-11-22 | Drafted for the multirotor profile; Proposed |
 | 2026-11-22 | Re-derived for the sounding rocket after ADR-01's owner decision: phase-by-phase latency, the EP2C5 upset against the rocket budgets, the fire chain (§5); still Proposed |
 | 2026-11-23 | Apogee restore budget counts the interlock's N pressure frames; fire pulse cut by a reconfiguration added (owner decision 8) |
+| 2026-12-12 | Owner decisions (Accepted): P1 with P4 as fallback; RM57L843; one-fault tolerance; low side by the MCUs; re-arm by both channels' agreeing phase; divergence monitor in; power-cycle policy kept; a cut fire pulse fires again if continuity is intact. The flash-configuration question is carried to ADR-03 |

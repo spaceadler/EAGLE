@@ -8,7 +8,7 @@
 
 ## Overview
 
-EAGLE works out, before anything is built, how a small rocket flight computer survives its own faults and still fires its recovery charges at the right time and never at the wrong one. Six decision records, taken in dependency order, cover the vehicle and test approach, the fault-tolerance pattern, the hardware/software split, the inter-chip interfaces, the flight software stack, and the HDL and verification flow; each lists the options, the constraints, the numbers with their sources and the trade-offs it accepts. The rocket is stable on its fins, so a flight shows almost nothing about failover: the flight computer is built and verified as a FlatSat, its boards laid out on a bench and driven by a hardware-in-the-loop rig, and that is where every failover path is measured. There is no hardware and no code; ADR-01 is accepted, ADR-02 is drafted and waits on the owner, and ADR-03 to ADR-06 are scoped.
+EAGLE works out, before anything is built, how a small rocket flight computer survives its own faults and still fires its recovery charges at the right time and never at the wrong one. Six decision records, taken in dependency order, cover the vehicle and test approach, the fault-tolerance pattern, the hardware/software split, the inter-chip interfaces, the flight software stack, and the HDL and verification flow; each lists the options, the constraints, the numbers with their sources and the trade-offs it accepts. The rocket is stable on its fins, so a flight shows almost nothing about failover: the flight computer is built and verified as a FlatSat, its boards laid out on a bench and driven by a hardware-in-the-loop rig, and that is where every failover path is measured. There is no hardware and no code; ADR-01 and ADR-02 are accepted, and ADR-03 to ADR-06 are scoped.
 
 ## Option space
 
@@ -21,7 +21,7 @@ flowchart TB
     fpga -.->|"if fitted"| ab["airbrakes"]
 ```
 
-Two tiers are settled: with no camera there is nothing for a Linux board to do. Everything else is ADR-02's proposal. The microcontrollers decide *when* to fire, from the filtered estimate; the FPGA decides *whether*, from a few checks on raw sensor data (liftoff latched, time since liftoff, no thrust, pressure rising). A charge fires only when both sides close, so no single fault fires it early, and an independent backup altimeter with its own charges covers the FPGA's high side. The FPGA is SRAM-based: after a configuration upset it needs 47 to 61 ms to reconfigure, which fits every flight-phase budget below except the 8 ms boost estimate, and ADR-02 covers that with barometer-confirmed apogee.
+Two tiers are settled: with no camera there is nothing for a Linux board to do. Everything else is ADR-02's decision. The microcontrollers decide *when* to fire, from the filtered estimate; the FPGA decides *whether*, from a few checks on raw sensor data (liftoff latched, time since liftoff, no thrust, pressure rising). A charge fires only when both sides close, so no single fault fires it early, and an independent backup altimeter with its own charges covers the FPGA's high side. The FPGA is SRAM-based: after a configuration upset it needs 47 to 61 ms to reconfigure, which fits every flight-phase budget below except the 8 ms boost estimate, and ADR-02 covers that with barometer-confirmed apogee.
 
 ## Flight phases
 
@@ -64,7 +64,7 @@ The FlatSat runs the flight binaries unchanged against RocketPy or OpenRocket pr
 |---|---|---|---|
 | [ADR-00](docs/adr/ADR-00-process.md) | How decisions are recorded, ordered and accepted | Proposed | – |
 | [ADR-01](docs/adr/ADR-01-mission-profile.md) | Vehicle, test approach, flight phases, sensors, actuators | Accepted | – |
-| [ADR-02](docs/adr/ADR-02-fault-tolerance.md) | Fault model, pattern, who may fire, degradation and recovery | Proposed | ADR-01 |
+| [ADR-02](docs/adr/ADR-02-fault-tolerance.md) | Fault model, pattern, who may fire, degradation and recovery | Accepted | ADR-01 |
 | [ADR-03](docs/adr/ADR-03-partitioning.md) | Function map, FPGA budget, whether the EP2C5 flies, microcontroller | Scoped | ADR-01, ADR-02 |
 | [ADR-04](docs/adr/ADR-04-interchip-icd.md) | Inter-chip links, frame period, frames, supervisor and pyro lines (the ICD) | Scoped | ADR-01, ADR-02, ADR-03 |
 | [ADR-05](docs/adr/ADR-05-flight-software.md) | F´ deployment, RTOS, phase detection, ground commands, MISRA C++:2023 and Power of 10 boundary | Scoped | ADR-01 to ADR-04 |
