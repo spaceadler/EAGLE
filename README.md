@@ -40,7 +40,7 @@ flowchart TB
 
 | | |
 |---|---|
-| **Reference rocket** | a small high-power rocket designed in OpenRocket, dual deploy; its simulations exported as CSV flight profiles |
+| **Reference rocket** | Calisto (RocketPy's documented example: 127 mm, Cesaroni Pro75 M1670, dual deploy) rebuilt in OpenRocket; its simulations exported as CSV flight profiles |
 | **Failover evidence** | each failover path passes 299 consecutive trials on the bench (0.99 at 95% confidence); about 8 paths, about 20 hours unattended |
 | **Fire chain** | its safety properties proved formally with SymbiYosys |
 

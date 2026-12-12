@@ -12,7 +12,7 @@ What has to happen before and while EAGLE is built, in order. The design itself 
       OpenRocket
 - [ ] Checks on every pull request: Verilator lint, the cocotb tests, the SymbiYosys proofs, the firmware
       builds, the static analysis
-- [ ] Design the reference rocket in OpenRocket (dual deploy), export its flights as CSV; replace the assumed numbers of
+- [ ] Rebuild Calisto in OpenRocket, check its apogee against RocketPy's published flight, export its flights as CSV; replace the assumed numbers of
       [rationale §3](rationale.md#3-what-a-fault-may-cost-per-flight-phase) and recompute the budgets
 - [ ] Map the EP2C5T144_V1.2 header pin by pin against the 67 signals of [interfaces](interfaces.md)
 - [ ] Synthesize a small test file in Quartus II 13.0sp1 for each SystemVerilog construct to be used

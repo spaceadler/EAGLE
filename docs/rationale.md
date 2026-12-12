@@ -29,15 +29,19 @@ hardware.
 
 ## 2. The reference rocket
 
-**Decided:** the simulated vehicle is a small high-power rocket designed in OpenRocket [1], starting from
-one of its bundled dual-deploy examples. Recovery is dual deploy: a drogue parachute at apogee and the
-main at an altitude set in the design. OpenRocket exports each simulated flight as CSV (time, altitude,
-velocity, acceleration, events), and those files are the flight profiles the test bench replays.
+**Decided:** the simulated vehicle is Calisto, the example rocket in RocketPy's documentation, rebuilt in
+OpenRocket [1][2]: a 127 mm airframe on a Cesaroni Pro75 M1670 motor, with dual deploy (a drogue at apogee,
+the main at 800 m above ground, as in the example). OpenRocket exports each simulated flight as CSV (time,
+altitude, velocity, acceleration, events), and those files are the flight profiles the test bench replays.
 
-**Why OpenRocket:** the rocket only has to supply realistic flight profiles, and a hobby-scale rocket is
-well inside what OpenRocket models: stability from its Barrowman aerodynamics, motors from its catalogue,
-parachute events. The design and every simulation are files in the repo, so anyone can rerun them.
-RocketPy, which adds weather data and Monte Carlo runs, stays an option for a later cross-check.
+**Why Calisto:** the flight computer is the project, and the rocket only has to supply realistic flight
+profiles. Calisto is fully documented (geometry, masses, motor, parachutes), so it can be rebuilt exactly,
+and its published RocketPy flight (an apogee of about 3.3 km above ground) checks the rebuild.
+
+**Why OpenRocket:** a hobby-scale rocket is well inside what it models (Barrowman aerodynamics, a motor
+catalogue, parachute events), and the design and every simulation are files in the repo, so anyone can
+rerun them. RocketPy stays an option for a cross-check. A rocket of EAGLE's own, derived from Calisto,
+comes later.
 
 **Why dual deploy:** it gives the computer two fire decisions with different rules. The drogue must fire
 inside a window around apogee; the main must not fire above its altitude and must fire before the rocket
@@ -58,7 +62,7 @@ fire, and how long may the computer go without sensor data?
 | main, landed | no further fire | unbounded | |
 
 The boost figure comes from dead reckoning: a gap in accelerometer data across burnout leaves a velocity
-error that moves the predicted apogee time. All these numbers are recomputed from the reference design's simulations; the
+error that moves the predicted apogee time. All these numbers are recomputed from the Calisto simulations; the
 structure stays.
 
 ## 4. Three microcontrollers, voted 2-out-of-3
@@ -68,21 +72,21 @@ compares their outputs every frame; two matching answers win, and the outvoted M
 brought back.
 
 **Why not Ingenuity's pair:** NASA's Mars helicopter used two TI Hercules TMS570LC43x MCUs, each a lockstep
-pair of cores that detects its own errors, with an FPGA switching to the hot spare [2]. That design was
-the first choice. Hercules boards cost about $60 to $80 each from distributors [3] and are hard to get
+pair of cores that detects its own errors, with an FPGA switching to the hot spare [3]. That design was
+the first choice. Hercules boards cost about $60 to $80 each from distributors [4] and are hard to get
 outside the US, so it was dropped on cost and availability.
 
 **Why three:** an ordinary MCU has no lockstep, so it cannot tell that it computed something wrong. With
 two, a disagreement shows that something is wrong but not which one. With three, the FPGA can name the odd
 one out. Interviews describe three computer units on SpaceX's Dragon, each two computers checking each
-other, and three computers per engine on Falcon 9 [4]; how SpaceX combines their outputs is not public.
+other, and three computers per engine on Falcon 9 [5]; how SpaceX combines their outputs is not public.
 
 **Given up:** a lockstep core catches its own error within cycles; here an error is caught at the next
 frame comparison. A bug common to all three MCUs (the same code, the same wrong apogee condition) passes
 the vote unchanged. The fire interlock (section 6) exists for that case.
 
 **Which MCU:** any part that runs F´ (section 9). The first board on which F´ runs on Zephyr takes the
-slot: an STM32 board, or the Raspberry Pi Pico 2, which F´ already builds in its own CI [5]. An STM32F103
+slot: an STM32 board, or the Raspberry Pi Pico 2, which F´ already builds in its own CI [6]. An STM32F103
 has too little RAM.
 
 ## 5. The FPGA as the referee
@@ -103,8 +107,8 @@ is 50% low.
 **Its weaknesses, accepted:**
 
 - **SRAM configuration.** The design lives in SRAM cells that a single-event upset can flip. The chip's CRC
-  check reports it; the fix is a full reload from flash, which takes 47 to 61 ms (*cited* [6]) and clears
-  every register, including "liftoff happened". Ingenuity's FPGA was flash-based and had no such reload [2].
+  check reports it; the fix is a full reload from flash, which takes 47 to 61 ms (*cited* [7]) and clears
+  every register, including "liftoff happened". Ingenuity's FPGA was flash-based and had no such reload [3].
   The design lives with it through three rules: apogee is confirmed by the barometer, the MCUs are never
   reset by an FPGA reload, and the interlock re-arms only when at least two MCUs agree on the flight phase
   (coast or later) for two frames in a row. A fire pulse cut short by a reload is fired again if the
@@ -121,7 +125,7 @@ is 50% low.
 the high side; the MCUs drive the low side, one switch each, in parallel. Arming is staged: a physical
 switch connects the pyro battery on the pad, and the FPGA's electronic arm closes in coast, once liftoff is
 latched, a minimum time has passed and the high-g accelerometer shows no thrust. This follows NASA's
-practice for pyro firing circuits [7].
+practice for pyro firing circuits [8].
 
 **The split:** the MCUs decide *when* to fire, from their filtered estimate of the flight. The FPGA decides
 *whether* firing is allowed at all, from a few simple checks on raw data: liftoff latched, time since
@@ -130,7 +134,7 @@ altitude (for the main). The FPGA closes a high side only on two matching fire r
 condition.
 
 **Why:** no single fault can fire a charge early: it takes the FPGA and an MCU failing together
-(one-fault tolerance, the usual standard in rocketry; NASA asks two for crewed systems [7]). The interlock
+(one-fault tolerance, the usual standard in rocketry; NASA asks two for crewed systems [8]). The interlock
 reads raw sensor data, never the MCUs' estimate, so a bug in the estimator cannot fire through it.
 
 **The rule for its thresholds:** the interlock's conditions must be looser than the MCUs' at the right
@@ -145,7 +149,7 @@ spoofed command cannot fire anything, and the fire chain is tested by flying sim
 | Sensor | Count | Why |
 |---|---|---|
 | IMU, ICM-42688-P | 3 | the median of three ignores one wrong reading without having to decide which one is wrong |
-| High-g accelerometer, ADXL375 | 1 | the IMUs saturate at ±16 g, which a boost can exceed; the ADXL375 reads ±200 g [8] |
+| High-g accelerometer, ADXL375 | 1 | the IMUs saturate at ±16 g, which a boost can exceed; the ADXL375 reads ±200 g [9] |
 | Barometer, MS5611 | 2 | apogee confirmation rests on pressure, so it gets a second source |
 
 **Why the median and not the mean:** with at most one bad value among three, the median always lies
@@ -169,14 +173,14 @@ fail independently. SPI is a shift register and a counter in the FPGA. A checksu
 number go inside the frame.
 
 **Why not CAN:** on one shared bus, a node stuck transmitting blocks every other node, so one fault would
-silence the whole vote unless each node gets a bus guardian [9]. Three separate CAN links avoid that and
+silence the whole vote unless each node gets a bus guardian [10]. Three separate CAN links avoid that and
 save FPGA pins, but need three CAN controllers in the FPGA's logic, which may not fit. Kept for a later
 trade study.
 
 **Why not SpaceWire:** it is a spacecraft standard, but no candidate MCU has a SpaceWire interface.
 
-**Why 100 Hz:** Altus Metrum's flown rocket computers run "everything at 100 samples/second" [10], and the
-barometer needs up to 9.04 ms per conversion at its highest resolution [11]. Sampling the inertial sensors
+**Why 100 Hz:** Altus Metrum's flown rocket computers run "everything at 100 samples/second" [11], and the
+barometer needs up to 9.04 ms per conversion at its highest resolution [12]. Sampling the inertial sensors
 4 times per frame is a later step. The time master has to be one chip: two free-running crystals that each
 differ by ±50 ppm drift a whole 10 ms frame apart after about 100 s (*derived*), shorter than a pad wait.
 Counters are sized so they don't wrap during a powered session; a 32-bit microsecond counter wraps after
@@ -192,7 +196,7 @@ true, small against a ±1 s apogee window.
 ## 9. High means safe
 
 Before and during every configuration, the Cyclone II lets go of all its pins and weak pull-ups make them
-read high [6]. So every line is chosen so that "high", or "nobody driving it", is the safe state:
+read high [7]. So every line is chosen so that "high", or "nobody driving it", is the safe state:
 
 | Line | High means | So it is |
 |---|---|---|
@@ -211,10 +215,10 @@ The design uses 67 FPGA pins: 24 sensor SPI, 5 interrupts and IMU clock, 15 MCU 
 
 ## 10. Flight software
 
-**Decided:** F´ (NASA JPL's flight software framework [5]) on Zephyr, the same binary on all three MCUs.
+**Decided:** F´ (NASA JPL's flight software framework [6]) on Zephyr, the same binary on all three MCUs.
 On Linux, F´ runs only in simulation and on the HIL host.
 
-**Why Zephyr:** it is F´'s best-supported RTOS path, with reference boards built in F´'s CI [5]. F´ on bare
+**Why Zephyr:** it is F´'s best-supported RTOS path, with reference boards built in F´'s CI [6]. F´ on bare
 metal, as on Ingenuity's flight controllers, is a later step.
 
 **Why the commanded path is one chain:** the exact vote only works if three healthy MCUs given the same
@@ -225,7 +229,7 @@ and nothing like `-ffast-math` changes results. Logging and telemetry run at low
 chain only at frame boundaries. Execution time is measured on the target; a measured maximum is not a
 proven worst case.
 
-**Coding rules:** the flight-critical components follow MISRA C++:2023 and the Power of 10 [12], with
+**Coding rules:** the flight-critical components follow MISRA C++:2023 and the Power of 10 [13], with
 ESA's ECSS software standards (ECSS-E-ST-40C, ECSS-Q-ST-80C) as the process reference. Where a rule has to
 be broken, the deviation is recorded. F´ itself and its generated code are one recorded deviation.
 No open-source checker covers MISRA C++:2023, so the code is described as "written to follow" it, never
@@ -238,7 +242,7 @@ as compliant.
 proved with SymbiYosys.
 
 **Why Verilog:** the open formal tools (Yosys, SymbiYosys) read Verilog natively, while their VHDL path
-goes through a plugin its authors call beta [13]. Verilator turns the design into C++, so the FPGA model
+goes through a plugin its authors call beta [14]. Verilator turns the design into C++, so the FPGA model
 can run in one program with the F´ C++ channels. Verilog's weaker typing is offset by
 `` `default_nettype none `` and Verilator's lint.
 
@@ -262,7 +266,7 @@ flowchart TB
 ```
 
 Simulation is stepped at 10 ms per frame, not real time, so runs repeat exactly and go faster than a real
-flight. An emulated FlatSat finds integration faults early but does not replace the hardware one [14].
+flight. An emulated FlatSat finds integration faults early but does not replace the hardware one [15].
 
 **On the bench:** a Raspberry Pi Pico emulates the sensors on the flight SPI buses, so the FPGA logic is
 the same as it would be in flight. The host sends the next frame's values over USB once per frame, one
@@ -285,30 +289,31 @@ run unattended.
 ## Sources
 
 1. OpenRocket, an open-source model rocket simulator. <https://openrocket.info/>
-2. J. Balaram et al., "Mars Helicopter Technology Demonstrator," AIAA 2018, DOI 10.2514/6.2018-0023.
+2. RocketPy, "First Simulation" (the Calisto example). <https://docs.rocketpy.org/en/latest/user/first_simulation.html>
+3. J. Balaram et al., "Mars Helicopter Technology Demonstrator," AIAA 2018, DOI 10.2514/6.2018-0023.
    <https://rotorcraft.arc.nasa.gov/Publications/files/Balaram_AIAA2018_0023.pdf>
-3. DigiKey, LAUNCHXL2-RM57L. <https://www.digikey.com/en/products/detail/texas-instruments/LAUNCHXL2-RM57L/5452016>
-4. "Dragon's 'Radiation-Tolerant' Design," Aviation Week, 20 November 2012
+4. DigiKey, LAUNCHXL2-RM57L. <https://www.digikey.com/en/products/detail/texas-instruments/LAUNCHXL2-RM57L/5452016>
+5. "Dragon's 'Radiation-Tolerant' Design," Aviation Week, 20 November 2012
    <https://aviationweek.com/dragons-radiation-tolerant-design>, and A. Teitel, "Despite October Mishap,
    SpaceX's Computers Are a Go," AmericaSpace, 2 December 2012.
    <https://www.americaspace.com/2012/12/02/in-spite-of-octobers-mishap-spacexs-computers-are-a-go/>
-5. F´ documentation, "Supported Platforms."
+6. F´ documentation, "Supported Platforms."
    <https://fprime.jpl.nasa.gov/latest/docs/user-manual/framework/supported-platforms/>
-6. Altera, Cyclone II Device Handbook, Volume 1, 2007: ch. 3 (SEU detection), ch. 13 (configuration
+7. Altera, Cyclone II Device Handbook, Volume 1, 2007: ch. 3 (SEU detection), ch. 13 (configuration
    times, pins during configuration). <https://www.cs.columbia.edu/~sedwards/classes/2008/4840/cyc2_cii5v1.pdf>
-7. NASA Engineering and Safety Center, Technical Bulletin 23-01, "Pyrotechnic Firing Circuit Best
+8. NASA Engineering and Safety Center, Technical Bulletin 23-01, "Pyrotechnic Firing Circuit Best
    Practices," 2023.
    <https://ntrs.nasa.gov/api/citations/20230001889/downloads/TB_23-01_Pyro%20Best%20Practices_031523.pdf>
-8. Analog Devices, ADXL375 data sheet. <https://www.analog.com/en/products/adxl375.html>
-9. I. Broster, A. Burns, "An Analysable Bus-Guardian for Event-Triggered Communication," RTSS 2003.
-10. K. Packard, "TeleMega Questions," altusmetrum mailing list, 15 November 2013.
+9. Analog Devices, ADXL375 data sheet. <https://www.analog.com/en/products/adxl375.html>
+10. I. Broster, A. Burns, "An Analysable Bus-Guardian for Event-Triggered Communication," RTSS 2003.
+11. K. Packard, "TeleMega Questions," altusmetrum mailing list, 15 November 2013.
     <https://www.mail-archive.com/altusmetrum@lists.gag.com/msg00401.html>
-11. TE Connectivity, MS5611-01BA03 data sheet.
-12. G. J. Holzmann, "The Power of 10: Rules for Developing Safety-Critical Code," IEEE Computer 39(6),
+12. TE Connectivity, MS5611-01BA03 data sheet.
+13. G. J. Holzmann, "The Power of 10: Rules for Developing Safety-Critical Code," IEEE Computer 39(6),
     2006, DOI 10.1109/MC.2006.212.
-13. T. Meissner, `psl_with_ghdl` (PSL with GHDL and SymbiYosys; status notes).
+14. T. Meissner, `psl_with_ghdl` (PSL with GHDL and SymbiYosys; status notes).
     <https://github.com/tmeissner/psl_with_ghdl>
-14. M. Cols Margenet, H. Schaub, S. Piggott, "Avionics Hardware Modeling and Embedded Flight Software
+15. M. Cols Margenet, H. Schaub, S. Piggott, "Avionics Hardware Modeling and Embedded Flight Software
     Testing in an Emulated Flat-Sat," AAS 20-103, 2020. <https://hanspeterschaub.info/Papers/ColsMargenet2020.pdf>
 
 ---
