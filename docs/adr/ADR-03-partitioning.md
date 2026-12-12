@@ -4,10 +4,35 @@
 
 | | |
 |---|---|
-| **Status** | Scoped |
+| **Status** | Accepted (owner, 2026-12-12), except the I/O count, which waits on the board's header count (E3-2) |
 | **Date** | 2026-11-22 |
-| **Depends on** | [ADR-01](ADR-01-mission-profile.md) (Accepted in part: sounding rocket, FlatSat, two tiers; sensors and pyro channels), [ADR-02](ADR-02-fault-tolerance.md) (pattern, fire chain, the three FPGA rules) |
+| **Depends on** | [ADR-01](ADR-01-mission-profile.md) (Accepted: sounding rocket, FlatSat, two tiers; 3 IMUs, 1 high-g, 2 barometers, 2 pyro channels, no airbrakes, no GNSS), [ADR-02](ADR-02-fault-tolerance.md) (Accepted: P2 with three ordinary MCUs, the fire chain, the three FPGA rules) |
 | **Decides** | which tier owns each function, the FPGA's resource budget, whether the EP2C5 flies or only serves the FlatSat, and which microcontroller is used |
+
+## Decision (Accepted)
+
+The owner's answers of 2026-12-12:
+
+1. **Function map** as in the table below: the FPGA reads every sensor and broadcasts one frame per period
+   to all three MCUs (as Ingenuity's FPGA fed its flight controllers); continuity is monitored on both
+   tiers (MCU ADC readings for logs and the pad no-go, an FPGA "intact" input for ADR-02 decision 8); the
+   fault log is kept on both (an FPGA event log forwarded every frame, written by the MCUs to SPI flash
+   and streamed over the serial link to the HIL host).
+2. **FPGA budget:** the first-order estimate stands until fitter reports exist (E3-1). For P2 with
+   2 barometers and no airbrakes: about 2,200 LEs (48%), about 3,300 (72%) at +50%, inside the 70 to 75%
+   band at the high end. Logic fits; I/O is the binding resource (see 3).
+3. **The EP2C5 flies** (the owner's own board, `EP2C5T144_V1.2`). No new FPGA: none are sold locally,
+   and the owner wants the project to be his own. Its weaknesses (SRAM configuration, frozen x86
+   toolchain, C8 speed grade) are accepted. P2's 61 to 79 signals (ADR-04) against the board's header
+   pins is the open check (E3-2).
+4. **Three ordinary MCUs that run F´** (ADR-02 decision 2), picked by the ADR-05 port spike. The lockstep
+   rows of the shortlist drop out on cost: two LAUNCHXL2-RM57L boards were about $60 to $80 each from US
+   distributors [10].
+5. **MVS runs in the FPGA** (serial, about 150 to 220 LEs). A C version on the MCUs follows later as the
+   benchmark of E3-4 (speed, jitter, latency, load). The interlock reads **raw barometer counts**: coarse,
+   but independent of the MCUs.
+6. **Sensor emulators on the flight SPI buses** for the FlatSat (recorded in ADR-06), so the flight FPGA
+   logic is unchanged on the bench.
 
 ## Context
 
@@ -32,22 +57,22 @@ Accepted.
 
 ## Function map
 
-"Follows" means an upstream ADR decides it (ADR-02 is still Proposed); "open" means this ADR decides it.
+"Follows" means an upstream ADR decides it; "decided (n)" points to this ADR's Decision n.
 
 | Function | FPGA | MCU | Status |
 |---|---|---|---|
-| Sensor sampling trigger, timestamps, one broadcast frame per period | candidate | possible (MCU as SPI master) | open: ADR-04 sample ownership, evidence E3-4 |
-| Sensor MVS and plausibility checks | candidate | candidate | open (Q5) |
+| Sensor sampling trigger, timestamps, one broadcast frame per period | yes | no | decided (1) |
+| Sensor MVS and plausibility checks | yes | later, as the C benchmark (E3-4) | decided (5) |
 | Watchdogs, lockstep-error monitor, channel select, MCU power control | yes | no | follows ADR-02: the supervisor sits outside the channels it supervises |
 | Estimation, flight-phase machine, the decision *when* to fire | no | yes | follows ADR-02's asymmetric simplicity |
 | Fire interlock (the decision *whether*), electronic arm, high-side drive, fire-pulse timing | yes | no | follows ADR-02 §5 |
 | Low-side drive | no | yes, either MCU (wired-OR) | follows ADR-02 §5 (its owner decision 4) |
-| Continuity and switch-state monitoring | digital comparator inputs | ADC readings | open |
-| Airbrake servo PWM, if fitted | candidate | possible | open |
-| Fault log | counters and a small RAM log | SD card or SPI flash | open |
-| GNSS, if fitted | no | yes (UART) | open |
+| Continuity and switch-state monitoring | digital comparator inputs | ADC readings | decided (1): both |
+| Airbrake servo PWM | – | – | out (ADR-01 decision 7) |
+| Fault log | counters and a small RAM log | SPI flash, and the serial link to the HIL host | decided (1): both |
+| GNSS | – | – | out (ADR-01 decision 8) |
 | Ground link (F´ GDS) | no | yes | follows ADR-01 (two tiers) |
-| Backup deployment | – | – | an independent altimeter, outside EAGLE (ADR-01) |
+| Backup deployment | – | – | an independent altimeter, outside EAGLE, on paper only (ADR-01) |
 
 ## The FPGA: EP2C5T144C8
 
@@ -209,3 +234,4 @@ that must be impossible to enable in flight (ADR-06).
 | 2026-11-22 | Scoped for the multirotor profile |
 | 2026-11-22 | Rescoped for the sounding rocket and FlatSat: two tiers settled, ESC outputs replaced by the fire chain, envelopes recomputed, the EP2C5 reassessed under ADR-02's rules |
 | 2026-11-23 | I/O count taken from ADR-04's rescoped signal count (51 to 66 for P1) |
+| 2026-12-12 | Owner decisions (Accepted): function map, budget as estimated, the EP2C5 flies, three F´-capable MCUs, MVS in the FPGA with a C benchmark later, raw barometer counts for the interlock, sensor emulators. Open: the EP2C5T144_V1.2 board's header pin count against P2's signals |

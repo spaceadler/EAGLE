@@ -1,6 +1,6 @@
 # EAGLE
 
-> **E**mbedded **A**erospace **G**uidance & **L**ogic **E**ngine: a Phase A architecture study, written as Architecture Decision Records, for a fault-tolerant sounding-rocket flight computer built from a Cyclone II FPGA (EP2C5T144C8) and two RTOS microcontrollers, verified as a FlatSat.
+> **E**mbedded **A**erospace **G**uidance & **L**ogic **E**ngine: a Phase A architecture study, written as Architecture Decision Records, for a fault-tolerant sounding-rocket flight computer built from a Cyclone II FPGA (EP2C5T144C8) and three RTOS microcontrollers voted 2-out-of-3, verified as a FlatSat.
 
 ![Vehicle](https://img.shields.io/badge/Vehicle-Sounding%20Rocket-purple)
 ![Verification](https://img.shields.io/badge/Verification-FlatSat-blue)
@@ -8,17 +8,16 @@
 
 ## Overview
 
-EAGLE works out, before anything is built, how a small rocket flight computer survives its own faults and still fires its recovery charges at the right time and never at the wrong one. Six decision records, taken in dependency order, cover the vehicle and test approach, the fault-tolerance pattern, the hardware/software split, the inter-chip interfaces, the flight software stack, and the HDL and verification flow; each lists the options, the constraints, the numbers with their sources and the trade-offs it accepts. The rocket is stable on its fins, so a flight shows almost nothing about failover: the flight computer is built and verified as a FlatSat, its boards laid out on a bench and driven by a hardware-in-the-loop rig, and that is where every failover path is measured. There is no hardware and no code; ADR-01 and ADR-02 are accepted, and ADR-03 to ADR-06 are scoped.
+EAGLE works out, before anything is built, how a small rocket flight computer survives its own faults and still fires its recovery charges at the right time and never at the wrong one. Six decision records, taken in dependency order, cover the vehicle and test approach, the fault-tolerance pattern, the hardware/software split, the inter-chip interfaces, the flight software stack, and the HDL and verification flow; each lists the options, the constraints, the numbers with their sources and the trade-offs it accepts. The rocket is stable on its fins, so a flight shows almost nothing about failover: the flight computer is built and verified as a FlatSat, its boards laid out on a bench and driven by a hardware-in-the-loop rig, and that is where every failover path is measured. There is no hardware and no code; ADR-01 to ADR-03 are accepted, and ADR-04 to ADR-06 are scoped.
 
 ## Option space
 
 ```mermaid
 flowchart TB
-    sens["3 × IMU, high-g accelerometer,<br/>barometer"] --> fpga["FPGA supervisor<br/>frames, watchdogs, fire interlock"]
-    fpga <-->|"sensor frames, phase,<br/>fire requests"| mcu["2 RTOS microcontrollers<br/>estimate, flight phase, F´"]
+    sens["3 × IMU, high-g accelerometer,<br/>2 × barometer"] --> fpga["FPGA supervisor<br/>frames, watchdogs, fire interlock"]
+    fpga <-->|"sensor frames, phase,<br/>fire requests"| mcu["3 RTOS microcontrollers<br/>estimate, flight phase, F´"]
     fpga -->|"arm, high side"| pyro["pyro channels<br/>drogue, main"]
     mcu -->|"low side"| pyro
-    fpga -.->|"if fitted"| ab["airbrakes"]
 ```
 
 Two tiers are settled: with no camera there is nothing for a Linux board to do. Everything else is ADR-02's decision. The microcontrollers decide *when* to fire, from the filtered estimate; the FPGA decides *whether*, from a few checks on raw sensor data (liftoff latched, time since liftoff, no thrust, pressure rising). A charge fires only when both sides close, so no single fault fires it early, and an independent backup altimeter with its own charges covers the FPGA's high side. The FPGA is SRAM-based: after a configuration upset it needs 47 to 61 ms to reconfigure, which fits every flight-phase budget below except the 8 ms boost estimate, and ADR-02 covers that with barometer-confirmed apogee.
@@ -53,8 +52,8 @@ The FlatSat runs the flight binaries unchanged against RocketPy or OpenRocket pr
 
 | Pattern | Channels | On a rocket | Left to the interlock, the backup altimeter or verification | Flown on |
 |---|---|---|---|---|
-| P1 pair-and-spare (proposed) | 2 lockstep MCUs on the same frames; the FPGA selects and power-cycles | the estimate survives any single channel fault in every phase; a core error is pinned to its channel in hardware | silent errors outside the lockstep core; bugs common to both channels | Ingenuity |
-| P2 2-out-of-3 vote | 3 MCUs; a charge fires on two matching requests | outvotes any single wrong request | common bugs; the voter itself | triple strings fly on Dragon and Falcon 9; how their outputs are combined is not public |
+| P1 pair-and-spare (first choice, dropped on cost) | 2 lockstep MCUs on the same frames; the FPGA selects and power-cycles | the estimate survives any single channel fault in every phase; a core error is pinned to its channel in hardware | silent errors outside the lockstep core; bugs common to both channels | Ingenuity |
+| P2 2-out-of-3 vote (chosen) | 3 MCUs; a charge fires on two matching requests | outvotes any single wrong request | common bugs; the voter itself | triple strings fly on Dragon and Falcon 9; how their outputs are combined is not public |
 | P3 Simplex | a complex controller bounded by a simple verified one | on a rocket it shrinks to the fire interlock, on top of P1, P2 or P4 | hardware faults below it | Sha, 2001 |
 | P4 asymmetric pair (fallback) | 2 ordinary MCUs, active and monitor | either channel's request fires once the interlock agrees, so a missed fire is covered | which channel is wrong after a silent error | – |
 
@@ -65,7 +64,7 @@ The FlatSat runs the flight binaries unchanged against RocketPy or OpenRocket pr
 | [ADR-00](docs/adr/ADR-00-process.md) | How decisions are recorded, ordered and accepted | Proposed | – |
 | [ADR-01](docs/adr/ADR-01-mission-profile.md) | Vehicle, test approach, flight phases, sensors, actuators | Accepted | – |
 | [ADR-02](docs/adr/ADR-02-fault-tolerance.md) | Fault model, pattern, who may fire, degradation and recovery | Accepted | ADR-01 |
-| [ADR-03](docs/adr/ADR-03-partitioning.md) | Function map, FPGA budget, whether the EP2C5 flies, microcontroller | Scoped | ADR-01, ADR-02 |
+| [ADR-03](docs/adr/ADR-03-partitioning.md) | Function map, FPGA budget, whether the EP2C5 flies, microcontroller | Accepted (I/O count open) | ADR-01, ADR-02 |
 | [ADR-04](docs/adr/ADR-04-interchip-icd.md) | Inter-chip links, frame period, frames, supervisor and pyro lines (the ICD) | Scoped | ADR-01, ADR-02, ADR-03 |
 | [ADR-05](docs/adr/ADR-05-flight-software.md) | F´ deployment, RTOS, phase detection, ground commands, MISRA C++:2023 and Power of 10 boundary | Scoped | ADR-01 to ADR-04 |
 | [ADR-06](docs/adr/ADR-06-hdl-verification.md) | HDL, simulation, formal checks, SITL, the FlatSat | Scoped | ADR-01 to ADR-05 |
