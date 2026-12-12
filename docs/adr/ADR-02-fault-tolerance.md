@@ -4,34 +4,40 @@
 
 | | |
 |---|---|
-| **Status** | Accepted (owner, 2026-12-12) |
+| **Status** | Accepted (owner, 2026-12-12); decisions 1, 2, 4, 5 and 6 revised the same day for three ordinary MCUs |
 | **Date** | 2026-11-22 |
 | **Depends on** | [ADR-01](ADR-01-mission-profile.md) (Accepted; the phase budgets of its §3, to be recomputed from the reference run) |
 | **Decides** | which faults the flight computer has to survive in which flight phase, which redundancy pattern survives them, who is allowed to fire a pyro channel, and how the computer degrades and recovers |
 
 ## Decision (Accepted)
 
-The owner's answers of 2026-12-12 to the eight questions at the end:
+The owner's answers of 2026-12-12 to the eight questions at the end. The owner first chose P1 with the
+RM57L843, then the same day moved to three ordinary MCUs, because two RM57 LaunchPads (about $60 to $80
+each, US distributors) are too costly and hard to get locally. Where the analysis below assumes P1's
+two channels, this list governs.
 
-1. **P1**, pair-and-spare with lockstep MCUs and an FPGA supervisor, with the fire chain of §5: Ingenuity's
-   pattern, on a rocket. P4 with the same chain is the fallback only if the lockstep F´ port fails (ADR-05).
-2. **RM57L843** (little-endian), the TMS570LC43x's sibling. ADR-03 confirms it can be bought.
+1. **P2, 2-out-of-3, with three ordinary MCUs voted in the FPGA** (§3). Without lockstep a channel cannot
+   detect its own silent error; a third channel lets the FPGA name the odd one out. It is the claim the
+   study started from (§4, Claim 1) and closer to SpaceX's three-computer strings than to Ingenuity
+   (how SpaceX combines its strings is not verified, §1). P4, two ordinary MCUs, is the fallback.
+2. **The MCU is any part that runs F´,** STM32 preferred; the ADR-05 port spike picks it (an STM32F4-class
+   board, or the RP2350, which F´ builds in CI). It needs enough RAM for F´: not the STM32F103.
 3. **One-fault tolerance** against inadvertent fire, the rocketry standard (§5).
-4. **The MCUs drive the low side** directly, a separate fault containment region from the FPGA's high side.
-5. **Re-arm after an FPGA reconfiguration** only when both channels report the same phase, coast or later,
-   for two consecutive frames.
-6. **The A/B divergence monitor is in:** the FPGA compares both channels' output frames every frame;
-   policy as in §6.
-7. **Power-cycle policy as proposed** (§7): three cycles per channel per flight, exclusion after two
-   faults in 10 s, nothing inside the event windows. Values are targets to tune on the FlatSat.
+4. **The MCUs drive the low side** (wired-OR of the three); the FPGA closes the high side only on two
+   matching fire requests and its own interlock conditions. A single fault still cannot fire.
+5. **Re-arm after an FPGA reconfiguration** only when at least two of the three channels report the same
+   phase, coast or later, for two consecutive frames.
+6. **The 2-out-of-3 vote replaces the divergence monitor:** the FPGA compares the three channels' output
+   frames every frame, and an outvoted channel is power-cycled and restored under §7.
+7. **Power-cycle policy as proposed** (§7), per channel: three cycles per channel per flight, exclusion
+   after two faults in 10 s, nothing inside the event windows. Values are targets to tune on the FlatSat.
 8. **A fire pulse cut short by a reconfiguration fires again** after the restore if the channel's
    continuity still reads intact.
 
-Carried to ADR-03: the owner asked why the design cannot run from flash. On the Cyclone II it cannot: an
-EPCS flash or JTAG only *loads* the design into SRAM configuration cells, so the upset exposure of F7
-stays and the flash is where the 47 to 61 ms reload comes from. A flash-based FPGA (Ingenuity's
-ProASIC3L family) holds its configuration in flash and has no such reload. Whether the EP2C5 flies or
-only serves the FlatSat is ADR-03's question; closeness to Ingenuity is the owner's stated goal.
+The owner asked why the design cannot run from flash. On the Cyclone II it cannot: an EPCS flash or JTAG
+only *loads* the design into SRAM configuration cells, so F7 stays and the flash is where the 47 to 61 ms
+reload comes from. A flash-based FPGA (Ingenuity's ProASIC3L family) has no such reload. ADR-03 keeps the
+EP2C5 anyway (owner, 2026-12-12).
 
 ## Context
 
@@ -300,6 +306,8 @@ mode [13], and the workaround was expected to get through the transition about 8
 
 ## Recommendation
 
+*Written for the owner's first answer; the owner then chose P2 (Decision 1).*
+
 **P1, pair-and-spare with lockstep MCUs and an FPGA supervisor, with the fire chain of §5:** an FPGA fire
 interlock built from simple checks on raw data, staged arming, a high side driven by the FPGA and a low
 side by the MCUs, inhibit monitors, an independent backup altimeter, barometer-confirmed apogee, and the
@@ -381,3 +389,4 @@ None left. The eight questions were answered on 2026-12-12; see Decision (Accept
 | 2026-11-22 | Re-derived for the sounding rocket after ADR-01's owner decision: phase-by-phase latency, the EP2C5 upset against the rocket budgets, the fire chain (§5); still Proposed |
 | 2026-11-23 | Apogee restore budget counts the interlock's N pressure frames; fire pulse cut by a reconfiguration added (owner decision 8) |
 | 2026-12-12 | Owner decisions (Accepted): P1 with P4 as fallback; RM57L843; one-fault tolerance; low side by the MCUs; re-arm by both channels' agreeing phase; divergence monitor in; power-cycle policy kept; a cut fire pulse fires again if continuity is intact. The flash-configuration question is carried to ADR-03 |
+| 2026-12-12 | Owner revised decisions 1, 2, 4, 5 and 6 for three ordinary MCUs (cost and availability of the RM57 LaunchPad): P2 voted in the FPGA, P4 as fallback, the MCU picked by the ADR-05 port spike, re-arm on two of three, the vote replaces the divergence monitor |
