@@ -8,7 +8,7 @@
 
 ## Overview
 
-EAGLE works out, before anything is built, how a small rocket flight computer survives its own faults and still fires its recovery charges at the right time and never at the wrong one. Six decision records, taken in dependency order, cover the vehicle and test approach, the fault-tolerance pattern, the hardware/software split, the inter-chip interfaces, the flight software stack, and the HDL and verification flow; each lists the options, the constraints, the numbers with their sources and the trade-offs it accepts. The rocket is stable on its fins, so a flight shows almost nothing about failover: the flight computer is built and verified as a FlatSat, its boards laid out on a bench and driven by a hardware-in-the-loop rig, and that is where every failover path is measured. There is no hardware and no code; ADR-01 is accepted in part (rocket, FlatSat, no camera), ADR-02 is drafted and waits on the owner, and ADR-03 to ADR-06 are scoped.
+EAGLE works out, before anything is built, how a small rocket flight computer survives its own faults and still fires its recovery charges at the right time and never at the wrong one. Six decision records, taken in dependency order, cover the vehicle and test approach, the fault-tolerance pattern, the hardware/software split, the inter-chip interfaces, the flight software stack, and the HDL and verification flow; each lists the options, the constraints, the numbers with their sources and the trade-offs it accepts. The rocket is stable on its fins, so a flight shows almost nothing about failover: the flight computer is built and verified as a FlatSat, its boards laid out on a bench and driven by a hardware-in-the-loop rig, and that is where every failover path is measured. There is no hardware and no code; ADR-01 is accepted, ADR-02 is drafted and waits on the owner, and ADR-03 to ADR-06 are scoped.
 
 ## Option space
 
@@ -63,7 +63,7 @@ The FlatSat runs the flight binaries unchanged against RocketPy or OpenRocket pr
 | ADR | Decides | Status | Depends on |
 |---|---|---|---|
 | [ADR-00](docs/adr/ADR-00-process.md) | How decisions are recorded, ordered and accepted | Proposed | – |
-| [ADR-01](docs/adr/ADR-01-mission-profile.md) | Vehicle, test approach, flight phases, sensors, actuators | Accepted in part: rocket, FlatSat, no camera; scope items Proposed | – |
+| [ADR-01](docs/adr/ADR-01-mission-profile.md) | Vehicle, test approach, flight phases, sensors, actuators | Accepted | – |
 | [ADR-02](docs/adr/ADR-02-fault-tolerance.md) | Fault model, pattern, who may fire, degradation and recovery | Proposed | ADR-01 |
 | [ADR-03](docs/adr/ADR-03-partitioning.md) | Function map, FPGA budget, whether the EP2C5 flies, microcontroller | Scoped | ADR-01, ADR-02 |
 | [ADR-04](docs/adr/ADR-04-interchip-icd.md) | Inter-chip links, frame period, frames, supervisor and pyro lines (the ICD) | Scoped | ADR-01, ADR-02, ADR-03 |

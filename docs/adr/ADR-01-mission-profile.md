@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted in part (owner, 2026-11-22): the vehicle, the FlatSat test approach and no camera. Proposed: the scope items listed under "Decision needed from owner" |
+| **Status** | Accepted (owner): the vehicle, the FlatSat test approach and no camera on 2026-11-22; simulation only on 2026-11-23; the reference rocket and the scope items on 2026-12-12 |
 | **Date** | 2026-11-22 |
 | **Depends on** | nothing (root decision) |
 | **Decides** | the vehicle, how the flight computer is verified, the flight phases and what each phase demands, the sensors and the actuators |
@@ -15,9 +15,28 @@
    centre of gravity [3]), with pyro-deployed recovery.
 2. **Test approach: a FlatSat.** The flight computer is built and verified as a FlatSat: its boards laid
    out on a bench, wired as in flight, and driven by a hardware-in-the-loop rig. Software first and
-   simulation first; the FlatSat measures, the flight demonstrates (§4, §8).
+   simulation first (§4, §8). *Amended by the owner on 2026-11-23:* EAGLE never flies. The rocket exists
+   only as simulated flight profiles that drive the FlatSat; the original line "the FlatSat measures, the
+   flight demonstrates" no longer holds.
 3. **No camera**, so two tiers: the FPGA and the microcontrollers. A video camera can still fly as a
    self-contained payload with no link to the flight computer.
+4. **Reference rocket: an existing, documented one.** RocketPy's "First Simulation" example, the
+   rocket Calisto on a Cesaroni Pro75 M1670 motor [20], replaces the assumptions of §2 once it has been
+   run. An own rocket comes later, after the flight computer works, designed by trial and error or by
+   reworking Calisto.
+5. **Recovery: dual deploy,** a drogue at apogee and a main at a set altitude.
+6. **Parachute settings from the reference example:** in [20] the drogue fires at apogee and the main at
+   800 m above ground, against the 200 m assumed in §2. The budgets of §3 are recomputed from the
+   reference run.
+7. **No airbrakes for now.** The slot stays ("if fitted" in ADR-03 to ADR-06); they come back with the own
+   rocket.
+8. **No GNSS.** Nothing lands that has to be found.
+9. **Backup altimeter on paper only,** as the independent box outside EAGLE that ADR-02 relies on;
+   nothing is bought or built.
+10. **Sensors: 3 IMUs, 1 high-g accelerometer, 2 barometers.** Three IMUs allow mid-value select (ADR-02,
+    F5); two barometers because apogee confirmation rests on them.
+11. **Ground link: a serial cable first,** F´ GDS on the HIL host. A radio link (the CC1101 and Flipper
+    Zero ground station) follows as its own project once the serial link works.
 
 The first draft of this ADR recommended a small multirotor; the owner chose the rocket. The two
 arguments the draft made against the rocket are kept, as requirements: a stable airframe means failover
@@ -62,6 +81,8 @@ accelerometer with the barometer makes that delay unnecessary [9]. Either way, a
 trust raw pressure during boost.
 
 ## 2. Reference profile (assumptions)
+
+*To be replaced by the values of the reference run (decision 4).*
 
 No motor or airframe is chosen yet (owner decision 1). The derivations below use these values; each is an
 *assumption* to be replaced when the vehicle exists.
@@ -159,10 +180,10 @@ every failover path is demonstrated on the FlatSat: **at least 299 consecutive c
 
 | Sensor | Proposed | Notes |
 |---|---|---|
-| IMUs | 3 × ICM-42688-P | the accelerometer's full scale is ±16 g [5], which a boost can exceed; the IMUs supply rates and attitude, the high-g part supplies boost acceleration. Three only if ADR-02 needs IMU fault tolerance |
-| High-g accelerometer | 1 or 2 × ADXL375 | ±200 g, SPI or I²C [10]; TeleMega v4 to v6 fly the ADXL375 [9] |
-| Barometer | 1 or 2, for example MS5611 | 10 to 1,200 mbar extended range, full accuracy from 450 to 1,100 mbar, SPI to 20 MHz [11]; TeleMega's MS5607 is rated to 30 km [9]. The target apogee picks the part |
-| GNSS | optional, for recovery location | u-blox F9 and M10 datasheets give operational limits of 500 m/s, 4 g and 80,000 m for an airborne 4 g platform [12]: the receiver can drop out in boost. Never part of the fire decision |
+| IMUs | 3 × ICM-42688-P (decision 10) | the accelerometer's full scale is ±16 g [5], which a boost can exceed; the IMUs supply rates and attitude, the high-g part supplies boost acceleration. Three for mid-value select (ADR-02, F5) |
+| High-g accelerometer | 1 × ADXL375 (decision 10) | ±200 g, SPI or I²C [10]; TeleMega v4 to v6 fly the ADXL375 [9] |
+| Barometer | 2, for example MS5611 (decision 10) | 10 to 1,200 mbar extended range, full accuracy from 450 to 1,100 mbar, SPI to 20 MHz [11]; TeleMega's MS5607 is rated to 30 km [9]. The target apogee picks the part |
+| GNSS | none (decision 8) | u-blox F9 and M10 datasheets give operational limits of 500 m/s, 4 g and 80,000 m for an airborne 4 g platform [12]: the receiver can drop out in boost. Never part of the fire decision |
 | Magnetometer | optional | attitude reference |
 
 ## 7. Actuators and other features
@@ -170,9 +191,9 @@ every failover path is demonstrated on the FlatSat: **at least 299 consecutive c
 | Feature | Proposed | Notes |
 |---|---|---|
 | Pyro channels | 2 (drogue, main), each with an arm stage, high-side and low-side switches, and continuity sensing | after NASA's notional firing circuit [8] |
-| Airbrakes | optional (owner decision 4) | a servo, 1 to 2 ms pulses about every 20 ms [7]; coast only; on a fault they retract, never deploy asymmetrically |
-| Backup deployment | an independent altimeter, own battery and charges | outside EAGLE; covers the FPGA's high-side switch as a single point |
-| Ground commanding | F´ GDS over a serial radio | the archived plan's CC1101 link and Flipper Zero ground station are an option |
+| Airbrakes | none for now (decision 7) | a servo, 1 to 2 ms pulses about every 20 ms [7]; coast only; on a fault they retract, never deploy asymmetrically |
+| Backup deployment | an independent altimeter, own battery and charges, on paper only (decision 9) | outside EAGLE; covers the FPGA's high-side switch as a single point |
+| Ground commanding | F´ GDS over a serial cable (decision 11) | a radio link with the CC1101 and Flipper Zero ground station follows as its own project |
 | Fault log | every detection, switch, reset, power cycle, arm and fire event, with timestamp and frame sequence | medium (SD card or SPI flash) open |
 | Camera | none | owner decision |
 
@@ -196,8 +217,8 @@ flowchart TB
   harness. The HIL host replays or simulates flights and injects faults.
 - **Flight profiles:** from RocketPy (6-degree-of-freedom trajectories, MIT licence [14]) or OpenRocket
   (GPL [15]).
-- **Order:** SITL, then an emulated FlatSat (every board a software model), then the hardware FlatSat,
-  then flight. An emulated FlatSat is useful early, but software simulation "does not replace hardware
+- **Order:** SITL, then an emulated FlatSat (every board a software model), then the hardware FlatSat.
+  No flight follows (decision 2). An emulated FlatSat is useful early, but software simulation "does not replace hardware
   flat-sat tests" [18]. ADR-06 owns the details.
 - **Same binaries:** the FlatSat runs the flight binaries unchanged, so what is tested is what flies, in
   the sense of the Aerospace Corporation's "test like you fly" process [19].
@@ -216,16 +237,7 @@ The rocket turns that last problem around: 47 to 61 ms fits inside every rocket 
 
 ## Decision needed from owner
 
-1. Target apogee and motor class. These set a_b, the Mach regime, the barometer and the GNSS limits, and
-   replace the assumptions of §2.
-2. Recovery: dual deploy (drogue and main, proposed) or a single deployment?
-3. The drogue's tolerable deployment speed (10 m/s assumed, which sets the ±1 s window) and the main
-   altitude (200 m assumed)?
-4. Airbrakes in scope?
-5. GNSS in scope, for recovery location?
-6. An independent backup altimeter with its own charges (proposed)?
-7. Sensor counts: three IMUs, one or two high-g accelerometers, one or two barometers?
-8. Ground link: keep the CC1101 and Flipper Zero ground station, or another radio?
+None left. The eight scope questions were answered on 2026-12-12 and are decisions 4 to 11 above.
 
 ## Sources
 
@@ -269,6 +281,8 @@ The rocket turns that last problem around: 47 to 61 ms fits inside every rocket 
     Testing in an Emulated Flat-Sat," AAS 20-103, 2020. <https://hanspeterschaub.info/Papers/ColsMargenet2020.pdf>
 19. J. D. White, "Test Like You Fly: Assessment and Implementation Process," Aerospace Corporation,
     TOR-2010(8591)-6, 2010. <https://aerospace.org/sites/default/files/maiw/TOR-2010(8591)-6.pdf>
+20. RocketPy, "First Simulation" (the Calisto example: Cesaroni Pro75 M1670, drogue at apogee, main at
+    800 m). <https://docs.rocketpy.org/en/latest/user/first_simulation.html>
 
 ## History
 
@@ -276,3 +290,4 @@ The rocket turns that last problem around: 47 to 61 ms fits inside every rocket 
 |---|---|
 | 2026-11-22 | Drafted; Proposed, recommending a small multirotor |
 | 2026-11-22 | Owner decision: sounding rocket, FlatSat test approach, no camera (Accepted). Rewritten around the rocket profile; the multirotor, helicopter and rover moved to §9; the open questions they raised (rig, camera, ESC protocol, indoor or outdoor flight) dropped as moot |
+| 2026-12-12 | Owner decisions (Accepted): simulation only, recorded as the 2026-11-23 amendment of decision 2; reference rocket RocketPy's Calisto; dual deploy with the example's parachute settings; no airbrakes for now; no GNSS; backup altimeter on paper only; 3 IMUs, 1 high-g accelerometer, 2 barometers; serial ground link first, radio later |
