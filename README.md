@@ -8,7 +8,7 @@
 
 ## Overview
 
-EAGLE works out, before anything is built, how a small rocket flight computer survives its own faults and still fires its recovery charges at the right time and never at the wrong one. Six decision records, taken in dependency order, cover the vehicle and test approach, the fault-tolerance pattern, the hardware/software split, the inter-chip interfaces, the flight software stack, and the HDL and verification flow; each lists the options, the constraints, the numbers with their sources and the trade-offs it accepts. The rocket is stable on its fins, so a flight shows almost nothing about failover: the flight computer is built and verified as a FlatSat, its boards laid out on a bench and driven by a hardware-in-the-loop rig, and that is where every failover path is measured. There is no hardware and no code; ADR-01 to ADR-04 are accepted, and ADR-05 and ADR-06 are scoped.
+EAGLE works out, before anything is built, how a small rocket flight computer survives its own faults and still fires its recovery charges at the right time and never at the wrong one. Six decision records, taken in dependency order, cover the vehicle and test approach, the fault-tolerance pattern, the hardware/software split, the inter-chip interfaces, the flight software stack, and the HDL and verification flow; each lists the options, the constraints, the numbers with their sources and the trade-offs it accepts. The rocket is stable on its fins, so a flight shows almost nothing about failover: the flight computer is built and verified as a FlatSat, its boards laid out on a bench and driven by a hardware-in-the-loop rig, and that is where every failover path is measured. There is no hardware and no code; ADR-01 to ADR-05 are accepted, and ADR-06 is scoped.
 
 ## Option space
 
@@ -66,7 +66,7 @@ The FlatSat runs the flight binaries unchanged against RocketPy or OpenRocket pr
 | [ADR-02](docs/adr/ADR-02-fault-tolerance.md) | Fault model, pattern, who may fire, degradation and recovery | Accepted | ADR-01 |
 | [ADR-03](docs/adr/ADR-03-partitioning.md) | Function map, FPGA budget, whether the EP2C5 flies, microcontroller | Accepted (I/O count open) | ADR-01, ADR-02 |
 | [ADR-04](docs/adr/ADR-04-interchip-icd.md) | Inter-chip links, frame period, frames, supervisor and pyro lines (the ICD) | Accepted | ADR-01, ADR-02, ADR-03 |
-| [ADR-05](docs/adr/ADR-05-flight-software.md) | F´ deployment, RTOS, phase detection, ground commands, MISRA C++:2023 and Power of 10 boundary | Scoped | ADR-01 to ADR-04 |
+| [ADR-05](docs/adr/ADR-05-flight-software.md) | F´ deployment, RTOS, phase detection, ground commands, MISRA C++:2023 and Power of 10 boundary | Accepted | ADR-01 to ADR-04 |
 | [ADR-06](docs/adr/ADR-06-hdl-verification.md) | HDL, simulation, formal checks, SITL, the FlatSat | Scoped | ADR-01 to ADR-05 |
 
 Scoped means the questions, options and known numbers are written; Proposed means a recommendation waits on the owner; only the owner accepts.

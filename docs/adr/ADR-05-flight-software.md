@@ -4,10 +4,41 @@
 
 | | |
 |---|---|
-| **Status** | Scoped |
+| **Status** | Accepted (owner, 2026-12-12) |
 | **Date** | 2026-11-22 |
-| **Depends on** | [ADR-01](ADR-01-mission-profile.md) (Accepted in part: sounding rocket, FlatSat, two tiers; the flight phases), [ADR-02](ADR-02-fault-tolerance.md) (replica determinism, the fire interlock), [ADR-03](ADR-03-partitioning.md) (microcontroller), [ADR-04](ADR-04-interchip-icd.md) (frame period) |
+| **Depends on** | [ADR-01](ADR-01-mission-profile.md) (Accepted: sounding rocket, FlatSat, two tiers; the flight phases), [ADR-02](ADR-02-fault-tolerance.md) (Accepted: P2, three channels compute identical frames; the fire interlock), [ADR-03](ADR-03-partitioning.md) (Accepted: three F´-capable MCUs), [ADR-04](ADR-04-interchip-icd.md) (Accepted: 100 Hz frames over SPI) |
 | **Decides** | where and how F´ runs, which RTOS runs under it (or none), how the commanded path is built so that two channels compute identical frames, how the flight phases are detected, what ground commands may reach, and the MISRA C++:2023 and Power of 10 enforcement plan with its boundary |
+
+## Decision (Accepted)
+
+The owner's answers of 2026-12-12. The project is also meant to give the owner exposure to every layer
+(RTOS, F´, C++, HDL), which weighs into these choices.
+
+1. **F´ runs on all three MCUs**, the same binary on each; on Linux only in SITL and on the FlatSat's
+   HIL host.
+2. **Zephyr under F´** first: F´'s best-supported RTOS path, references built in CI, and the owner wants
+   to learn an RTOS. **F´ on bare metal** (as on Ingenuity's flight controllers, JPL's 2026 slides) is
+   the later stretch goal. The port spike (E5-3) becomes F´ on Zephyr on an STM32 board and on the
+   Pi Pico 2 as the known-good control; the first to run takes the slot (ADR-03 decision 4).
+3. **The commanded path** as described under "Determinism" below: one chain of passive components on one
+   rate group, started by the FPGA's frame; background work at lower priority, handing data over only at
+   frame boundaries; the same binary and FPU settings on all three channels, no value-changing
+   optimisations; WCET measured on target. The three channels must agree bit for bit, because the FPGA
+   compares their uplink frames exactly (ADR-02 decision 6); only the sensors are voted with a tolerance
+   (MVS, ADR-03 decision 5).
+4. **Phase detection** as in the table below, with the rule that the interlock's conditions are looser
+   than the MCUs' at the right time and impossible to meet at the wrong time. Thresholds come from the
+   reference run (ADR-01 decision 4) and are tested against many profiles with noise and sensor faults
+   (E5-6).
+5. **Ground commands: option A.** No command path reaches the fire chain; commands read back state and
+   control logging. The fire chain is tested by flying simulated profiles on the FlatSat.
+6. **Coding rules:** the hand-written flight-critical components *follow* MISRA C++:2023 and the Power of
+   10, with ESA's ECSS software standards (ECSS-E-ST-40C, ECSS-Q-ST-80C) as the process reference. These
+   are process standards rather than coding rules; ADR-06 draws on them. The owner's rule: follow them as
+   far as possible, and where one has to be broken to make something work, record the deviation (as in
+   spacetetris's `COMPLIANCE.md`). The F´ framework and its generated code are one documented deviation;
+   ground and test code are exempt. No open checker covers MISRA C++:2023, so the claim stays "written to
+   follow", never "compliant". A home-made checker for a subset of rules is a possible side project.
 
 ## Context
 
@@ -101,7 +132,7 @@ a design parameter of its own, tested on the FlatSat against every flight profil
 
 ## Ground commands
 
-The F´ GDS commands and receives telemetry over the serial radio (ADR-01 §7). Options for what a command
+The F´ GDS commands and receives telemetry over a serial cable (ADR-01 decision 11). Options for what a command
 may do:
 
 | Phase | Option A | Option B |
@@ -202,3 +233,4 @@ Candidate flags for EAGLE's own components: `-std=c++17` (if F´ permits it for 
 |---|---|
 | 2026-11-22 | Scoped for the multirotor profile |
 | 2026-11-23 | Rescoped for the sounding rocket and FlatSat: the commanded path is now estimate, phase and fire decision; Linux only in SITL and on the HIL host; flight phase detection against the interlock and ground commands added; E5-6 added |
+| 2026-12-12 | Owner decisions (Accepted): F´ on all three MCUs, Zephyr first and bare metal later, the deterministic commanded path, phase detection with the looser-interlock rule, ground commands option A, MISRA C++:2023 and the Power of 10 followed with recorded deviations, ECSS as the process reference |
