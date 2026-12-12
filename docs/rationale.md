@@ -29,13 +29,15 @@ hardware.
 
 ## 2. The reference rocket
 
-**Decided:** the simulated vehicle is RocketPy's documented example rocket, Calisto, on a Cesaroni Pro75
-M1670 motor [1]. Recovery is dual deploy: a drogue parachute at apogee and the main at the altitude set in
-that example (800 m above ground).
+**Decided:** the simulated vehicle is a small high-power rocket designed in OpenRocket [1], starting from
+one of its bundled dual-deploy examples. Recovery is dual deploy: a drogue parachute at apogee and the
+main at an altitude set in the design. OpenRocket exports each simulated flight as CSV (time, altitude,
+velocity, acceleration, events), and those files are the flight profiles the test bench replays.
 
-**Why a borrowed rocket:** the flight computer is the project, and the rocket only has to supply realistic
-flight profiles. A published, rerunnable example gives real numbers in place of guesses, and anyone can
-reproduce them. Designing an own rocket comes after the flight computer works.
+**Why OpenRocket:** the rocket only has to supply realistic flight profiles, and a hobby-scale rocket is
+well inside what OpenRocket models: stability from its Barrowman aerodynamics, motors from its catalogue,
+parachute events. The design and every simulation are files in the repo, so anyone can rerun them.
+RocketPy, which adds weather data and Monte Carlo runs, stays an option for a later cross-check.
 
 **Why dual deploy:** it gives the computer two fire decisions with different rules. The drogue must fire
 inside a window around apogee; the main must not fire above its altitude and must fire before the rocket
@@ -56,7 +58,7 @@ fire, and how long may the computer go without sensor data?
 | main, landed | no further fire | unbounded | |
 
 The boost figure comes from dead reckoning: a gap in accelerometer data across burnout leaves a velocity
-error that moves the predicted apogee time. All these numbers are recomputed from the Calisto run; the
+error that moves the predicted apogee time. All these numbers are recomputed from the reference design's simulations; the
 structure stays.
 
 ## 4. Three microcontrollers, voted 2-out-of-3
@@ -277,12 +279,12 @@ run unattended.
 - The sensor median in C on the MCUs, measured against the FPGA version: sample-time jitter, latency,
   MCU load.
 - Inertial sampling 4 times per frame.
-- An own rocket, with airbrakes.
+- Airbrakes on the reference rocket.
 - A radio ground link.
 
 ## Sources
 
-1. RocketPy, "First Simulation." <https://docs.rocketpy.org/en/latest/user/first_simulation.html>
+1. OpenRocket, an open-source model rocket simulator. <https://openrocket.info/>
 2. J. Balaram et al., "Mars Helicopter Technology Demonstrator," AIAA 2018, DOI 10.2514/6.2018-0023.
    <https://rotorcraft.arc.nasa.gov/Publications/files/Balaram_AIAA2018_0023.pdf>
 3. DigiKey, LAUNCHXL2-RM57L. <https://www.digikey.com/en/products/detail/texas-instruments/LAUNCHXL2-RM57L/5452016>

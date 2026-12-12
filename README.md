@@ -33,14 +33,14 @@ A charge fires only when the FPGA's high side and an MCU's low side both close. 
 
 ```mermaid
 flowchart TB
-    unit["cocotb on Verilator,<br/>SymbiYosys proofs"] --> sitl["SITL: F´ on Linux,<br/>RocketPy profiles"]
+    unit["cocotb on Verilator,<br/>SymbiYosys proofs"] --> sitl["SITL: F´ on Linux,<br/>OpenRocket profiles"]
     sitl --> emu["emulated FlatSat<br/>FPGA model, three F´ channels"]
     emu --> hw["hardware FlatSat<br/>Pico sensor emulators, fault injection"]
 ```
 
 | | |
 |---|---|
-| **Reference rocket** | RocketPy's Calisto example on a Cesaroni Pro75 M1670, dual deploy |
+| **Reference rocket** | a small high-power rocket designed in OpenRocket, dual deploy; its simulations exported as CSV flight profiles |
 | **Failover evidence** | each failover path passes 299 consecutive trials on the bench (0.99 at 95% confidence); about 8 paths, about 20 hours unattended |
 | **Fire chain** | its safety properties proved formally with SymbiYosys |
 
@@ -61,7 +61,7 @@ flowchart TB
 | J. Balaram et al., "Mars Helicopter Technology Demonstrator," AIAA 2018, [DOI 10.2514/6.2018-0023](https://doi.org/10.2514/6.2018-0023) | Ingenuity's fault management: a hot-spare pair of lockstep MCUs switched and power-cycled by an FPGA |
 | NASA Engineering and Safety Center, [Technical Bulletin 23-01](https://ntrs.nasa.gov/api/citations/20230001889/downloads/TB_23-01_Pyro%20Best%20Practices_031523.pdf), 2023 | Pyro firing circuits: staged arming, separate high-side and low-side inhibits, inhibit monitors |
 | Altus Metrum, [AltOS documentation](https://altusmetrum.org/AltOS/doc/altusmetrum.html) | A flown rocket flight computer: sensors, pyro channels, apogee detection |
-| RocketPy, [First Simulation](https://docs.rocketpy.org/en/latest/user/first_simulation.html) | The reference rocket |
+| [OpenRocket](https://openrocket.info/) | The simulator the reference rocket is designed in |
 | R. Bocchino, T. Canham et al., "F Prime: An Open-Source Framework for Small-Scale Flight Software Systems," SmallSat 2018, [paper](https://digitalcommons.usu.edu/smallsat/2018/all2018/328) | F´ |
 | G. J. Holzmann, "The Power of 10: Rules for Developing Safety-Critical Code," IEEE Computer 39(6), 2006, [DOI 10.1109/MC.2006.212](https://doi.org/10.1109/MC.2006.212) | The coding rules for the flight-critical C++ |
 | L. Sha, "Using Simplicity to Control Complexity," IEEE Software 18(4), 2001, [DOI 10.1109/MS.2001.936213](https://doi.org/10.1109/MS.2001.936213) | The Simplex architecture, the idea behind the fire interlock |
