@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted (owner, 2026-12-12) |
 | **Date** | 2026-11-22 |
 | **Depends on** | nothing |
 | **Decides** | the format, order and status rules every other ADR follows |
@@ -99,10 +99,9 @@ Copy this for a new ADR. Delete sections that do not apply to a Scoped ADR (Reco
 <Evidence that would reverse the recommendation.>
 
 ## Decision needed from owner
-<Numbered questions, each answerable in a sentence.>
 
-## Sources
-<Numbered list: author, title, venue, year, URL or DOI.>
+None left. On 2026-12-12 the owner kept the four statuses. Who accepted needs no record: the ADRs are
+working documents, to be removed once the architecture is built into the repository.
 
 ## History
 | Date | Change |
@@ -122,3 +121,4 @@ Copy this for a new ADR. Delete sections that do not apply to a Scoped ADR (Reco
 |---|---|
 | 2026-11-22 | Drafted; Proposed |
 | 2026-11-22 | Partial acceptance added, after the owner accepted part of ADR-01 |
+| 2026-12-12 | Accepted: four statuses kept; acceptance records moot |

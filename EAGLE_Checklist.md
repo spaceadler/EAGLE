@@ -10,25 +10,23 @@
 A box is ticked when the owner accepts the whole ADR ([ADR-00](docs/adr/ADR-00-process.md) defines the
 statuses).
 
-- [ ] [ADR-00](docs/adr/ADR-00-process.md): how decisions are recorded *(Proposed 2026-11-22; two questions for the owner)*
-- [ ] [ADR-01](docs/adr/ADR-01-mission-profile.md): vehicle, test approach, flight phases, sensors, actuators *(Accepted in part 2026-11-22: sounding rocket, FlatSat, no camera; eight scope questions for the owner)*
-- [ ] [ADR-02](docs/adr/ADR-02-fault-tolerance.md): fault model, pattern, who may fire, degradation and recovery *(Proposed, re-derived for the rocket 2026-11-22; eight questions for the owner)*
-- [ ] [ADR-03](docs/adr/ADR-03-partitioning.md): function map, FPGA budget, whether the EP2C5 flies, microcontroller *(Scoped, rocket 2026-11-22)*
-- [ ] [ADR-04](docs/adr/ADR-04-interchip-icd.md): inter-chip links, frame period, supervisor and pyro lines *(Scoped, rocket 2026-11-23)*
-- [ ] [ADR-05](docs/adr/ADR-05-flight-software.md): F´ deployment, RTOS, phase detection, ground commands, MISRA C++:2023 and Power of 10 boundary *(Scoped, rocket 2026-11-23)*
-- [ ] [ADR-06](docs/adr/ADR-06-hdl-verification.md): HDL, simulation, formal checks, SITL, the FlatSat *(Scoped, rocket 2026-11-23)*
+- [x] [ADR-00](docs/adr/ADR-00-process.md): how decisions are recorded *(Accepted 2026-12-12)*
+- [x] [ADR-01](docs/adr/ADR-01-mission-profile.md): vehicle, test approach, flight phases, sensors, actuators *(Accepted 2026-12-12)*
+- [x] [ADR-02](docs/adr/ADR-02-fault-tolerance.md): fault model, pattern, who may fire, degradation and recovery *(Accepted 2026-12-12: P2, three ordinary MCUs)*
+- [x] [ADR-03](docs/adr/ADR-03-partitioning.md): function map, FPGA budget, whether the EP2C5 flies, microcontroller *(Accepted 2026-12-12)*
+- [x] [ADR-04](docs/adr/ADR-04-interchip-icd.md): inter-chip links, frame period, supervisor and pyro lines *(Accepted 2026-12-12)*
+- [x] [ADR-05](docs/adr/ADR-05-flight-software.md): F´ deployment, RTOS, phase detection, ground commands, MISRA C++:2023 and Power of 10 boundary *(Accepted 2026-12-12)*
+- [x] [ADR-06](docs/adr/ADR-06-hdl-verification.md): HDL, simulation, formal checks, SITL, the FlatSat *(Accepted 2026-12-12)*
 
 ## Evidence that needs only documents
 
-- [ ] Motor and airframe data for the chosen target apogee, to replace ADR-01's §2 assumptions (boost
-      acceleration, drag, deployment speeds)
-- [ ] E3-2: pin count of the EP2C5 board from its schematic, against ADR-04's signal count (51 to 66 for P1)
-- [ ] E4-5: nERROR latency from TI's documentation for the TMS570 or RM57
+- [ ] Run RocketPy's Calisto example (ADR-01 decision 4) and replace ADR-01's §2 assumptions (boost
+      acceleration, drag, deployment speeds); recompute §3's budgets
+- [ ] E3-2: usable I/O on the EP2C5T144_V1.2 (4 × 28 header positions) pin by pin, against ADR-04's 67 signals
 - [ ] E4-6: input thresholds, reset pin pull-up and GPIO state during reset of the chosen microcontroller
 - [ ] E4-7, first half: the chosen microcontroller's absolute maximum input ratings (back-powering)
 - [ ] E4-8: the barometer's conversion schedule at the chosen oversampling against the frame period
-- [ ] E6-1, first half: the VHDL-2008 and SystemVerilog support lists in the Quartus II 13.0 handbook
-- [ ] E6-7: error-forcing and self-test features of the chosen lockstep microcontroller
+- [ ] E6-1, first half: the Verilog-2005 and SystemVerilog support lists in the Quartus II 13.0 handbook
 
 ## Evidence that needs a board, a tool install or sandbox code
 

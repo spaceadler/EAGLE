@@ -4,10 +4,40 @@
 
 | | |
 |---|---|
-| **Status** | Scoped |
+| **Status** | Accepted (owner, 2026-12-12) |
 | **Date** | 2026-11-22 |
-| **Depends on** | [ADR-01](ADR-01-mission-profile.md) (Accepted in part: FlatSat test approach, its §4 and §8), [ADR-02](ADR-02-fault-tolerance.md) (fault model, fire chain, R5), [ADR-03](ADR-03-partitioning.md) (the FPGA part and what logic it holds), [ADR-04](ADR-04-interchip-icd.md) (what the frame engine and the pin levels must do), [ADR-05](ADR-05-flight-software.md) (the SITL platform) |
+| **Depends on** | [ADR-01](ADR-01-mission-profile.md) (Accepted: FlatSat only, no flight; its §4 and §8), [ADR-02](ADR-02-fault-tolerance.md) (Accepted: P2, fault model, fire chain, R5), [ADR-03](ADR-03-partitioning.md) (Accepted: the EP2C5 and what logic it holds), [ADR-04](ADR-04-interchip-icd.md) (Accepted: the frame engine and the pin levels), [ADR-05](ADR-05-flight-software.md) (Accepted: the SITL platform) |
 | **Decides** | the HDL for the supervisor, the simulation, fault-injection and formal setup, the SITL and the emulated FlatSat, and how the hardware FlatSat stimulates sensors, injects faults and runs the failover campaigns |
+
+## Decision (Accepted)
+
+The owner's answers of 2026-12-12. Where the text below still says VHDL, GHDL or two channels, this list
+governs.
+
+1. **Verilog**, in the subset of SystemVerilog that both Quartus II 13.0sp1 and the open tools accept:
+   Verilog-2005 as the base, SystemVerilog constructs (`logic`, `always_ff`, `typedef enum`) only once E6-1
+   shows Quartus 13 takes them; `` `default_nettype none `` and Verilator's lint make up for the weaker
+   typing. The owner prefers VHDL but chose Verilog for the open formal flow (Yosys and SymbiYosys read it
+   natively), for Verilator, and because ETH's open hardware (PULP, Coyote) and much of industry use
+   SystemVerilog.
+2. **Unit and fault-injection simulation: cocotb on Verilator**, Icarus Verilog as the fallback.
+3. **Formal checks with SymbiYosys** on the properties listed below, rewritten for P2: the electronic arm
+   never closes before liftoff is latched and the minimum time has passed; a high side never closes
+   without two matching fire requests and its channel's own condition, and never for longer than the fire
+   pulse; after a reset or reconfiguration the arm and both high sides stay open until at least two of the
+   three channels report the same phase, coast or later, for two consecutive frames; an outvoted channel
+   is not counted again until it has passed the rejoin proof. No commanded fire exists (ADR-05 decision 5).
+4. **SITL on profiles exported from the RocketPy reference run**, varied with noise, wind and sensor
+   faults; time is stepped at 10 ms per frame, not real time, so runs are repeatable and faster.
+5. **The emulated FlatSat is built first, in software:** the Verilator C++ model of the FPGA with three F´
+   SITL channels, for vote, failover and fire-chain tests. The hardware FlatSat follows.
+6. **Sensor emulators on a Raspberry Pi Pico** (or similar): the host sends the next frame's sensor values
+   over USB once per frame, one frame ahead; the Pico stages them and answers the FPGA's SPI reads from
+   memory. E6-6 prototypes this first; a slower bench SPI clock is the fallback.
+7. **Fault injection and campaigns as in the table below,** with F4 (a silent wrong answer) injected by
+   writing a flipped bit into one channel's RAM through its debug probe while it runs, since ordinary MCUs
+   have no lockstep. About 8 paths × 299 trials, about 20 hours, unattended. Which machine is the HIL host
+   (the homelab Pi or the PC) is open.
 
 ## Context
 
@@ -66,11 +96,10 @@ gets the same frozen, partial toolchain as VHDL; it would matter more after a mo
 
 ```mermaid
 flowchart TB
-    unit["unit and fault-injection simulation<br/>GHDL, per block"] --> formal["formal checks<br/>supervisor and interlock"]
+    unit["unit and fault-injection simulation<br/>Verilator and cocotb, per block"] --> formal["formal checks<br/>supervisor and interlock"]
     formal --> sitl["SITL<br/>F´ on Linux, simulated frames"]
-    sitl --> emu["emulated FlatSat<br/>FPGA model and two F´ channels"]
+    sitl --> emu["emulated FlatSat<br/>FPGA model and three F´ channels"]
     emu --> hw["hardware FlatSat<br/>flight boards, HIL host"]
-    hw --> flight["flight"]
 ```
 
 1. **Unit simulation** of each block, self-checking: GHDL with VUnit (MPL-2.0, GHDL among its supported
@@ -102,7 +131,7 @@ flowchart TB
 6. **Hardware FlatSat**, after Phase A: the flight boards on the bench running the flight binaries
    unchanged ("test like you fly" [16]), pyro channels firing into e-match simulators, the HIL host
    replaying profiles and injecting faults (below). The failover campaigns of R5 run here.
-7. **Flight**: demonstrates the vehicle and the fire chain once per flight; it does not measure failover.
+7. **No flight** (ADR-01 decision 2): the hardware FlatSat is the last layer.
 
 ## The hardware FlatSat
 
@@ -120,7 +149,7 @@ flowchart TB
 |---|---|
 | F1, F2 crash, hang | the host, from outside the flight binaries: it cuts a channel's power through a relay, holds its reset, or halts it through its debug port |
 | F3 link corruption | a switch or a series FPGA on one MCU link that flips bits or drops frames |
-| F4 silent error | the lockstep MCU's own self-test or error-forcing features, if the chosen part has them (unverified, E6-7); otherwise only nERROR is forced |
+| F4 silent error | a bit flipped in one channel's RAM through its debug probe while it runs; the 2-out-of-3 vote must outvote it (decision 7) |
 | F5 sensor fault | the emulators: stuck, saturated, noisy or jumping values; a stuck MISO on the bus |
 | F6 inconsistent inputs | corrupting one copy of the broadcast on one link |
 | F7 configuration upset | not injectable: the Cyclone II handbook describes CRC_ERROR detection but no way to inject an error [17]. The reconfiguration path is tested by pulsing nCONFIG, or with the JTAG instruction PULSE_NCONFIG, which "emulates pulsing the nCONFIG pin low to trigger reconfiguration" [17]. The CRC_ERROR detection itself stays untested, an accepted gap |
@@ -188,3 +217,4 @@ ADR-01's bound needs consecutive successes.
 |---|---|
 | 2026-11-22 | Scoped for the multirotor profile |
 | 2026-11-23 | Rescoped for the sounding rocket: verification centred on the FlatSat (sensor stimulus, fault injection per fault class, campaign size), formal properties of the fire chain, SITL on RocketPy and OpenRocket profiles, co-simulation recast as the emulated FlatSat |
+| 2026-12-12 | Owner decisions (Accepted): Verilog (open formal flow, Verilator, ETH and industry practice), cocotb on Verilator, SymbiYosys properties for P2, stepped SITL on the reference run, the emulated FlatSat first, Pico sensor emulators fed over USB one frame ahead, fault injection with F4 by debug-probe bit flips, the 20-hour campaign |
