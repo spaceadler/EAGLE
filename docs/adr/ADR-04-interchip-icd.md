@@ -4,10 +4,45 @@
 
 | | |
 |---|---|
-| **Status** | Scoped |
+| **Status** | Accepted (owner, 2026-12-12) |
 | **Date** | 2026-11-22 |
-| **Depends on** | [ADR-01](ADR-01-mission-profile.md) (Accepted in part: sounding rocket, FlatSat; sensors and pyro channels), [ADR-02](ADR-02-fault-tolerance.md) (pattern, broadcast and echo, the fire chain, the three FPGA rules), [ADR-03](ADR-03-partitioning.md) (which tier samples, which MCU) |
+| **Depends on** | [ADR-01](ADR-01-mission-profile.md) (Accepted: sounding rocket, FlatSat; 3 IMUs, 1 high-g, 2 barometers, 2 pyro channels), [ADR-02](ADR-02-fault-tolerance.md) (Accepted: P2 with three ordinary MCUs, broadcast and echo, the fire chain, the three FPGA rules), [ADR-03](ADR-03-partitioning.md) (Accepted: the FPGA samples and votes, the EP2C5 flies) |
 | **Decides** | the link and protocol for each chip pair, who owns the sample clock, the frame period, what a frame carries, the supervisor and pyro lines with their levels while the FPGA configures and while a channel is unpowered, and the per-frame timing budget |
+
+## Decision (Accepted)
+
+The owner's answers of 2026-12-12. Where the analysis below still counts two channels (P1), this list
+governs.
+
+1. **SPI, FPGA master, one point-to-point link per MCU** (three links, 5 pins each with the frame
+   trigger). CAN was weighed and kept for later: three point-to-point CAN links would save FPGA pins but
+   need three CAN controllers in the FPGA's logic, which may not fit; one shared CAN bus would let one
+   babbling node silence the whole 2-out-of-3 vote. SpaceWire is out: no candidate MCU has it.
+2. **The FPGA owns time**, drives the IMUs' external clock, and sends **100 frames per second**, one
+   sample per sensor per frame. Later: the IMUs and the high-g accelerometer sampled 4 times per frame.
+   Counters are wide enough not to wrap during a powered session.
+3. **Frame fields as listed below**, adapted to P2: no airbrake command and no active channel; the
+   downlink carries the vote result per channel. The layout is the owner's.
+4. **Fire requests travel only in the uplink frame** (CRC- and sequence-protected); no discrete pins.
+5. **Supervisor and pyro lines as listed below**, minus nERROR (an ordinary MCU has no lockstep error pin;
+   the vote finds a bad channel) and minus ACTIVE_N (no airbrakes, and a vote has no active channel). Every
+   line gets an external resistor that sets its safe level while nothing drives it: "high = safe" for
+   every FPGA output, so acting lines are active-low and PWR_EN and MCU_RST_N read "on" and "not in reset"
+   through a reconfiguration. Before a channel's power is cut, the FPGA drives that channel's lines low,
+   and series resistors limit back-powering. The low side has three switches in parallel, one per MCU.
+6. **A small external one-shot turns CRC_ERROR into one nCONFIG pulse.** It is independent of the MCUs;
+   ADR-02 decision 8 already covers a fire pulse cut short. A plain wire would not do: CRC_ERROR floats
+   high while the FPGA reconfigures.
+7. **One SPI bus per sensor** (six buses), so a sensor that holds its bus fails alone and MVS keeps
+   independent inputs. Sharing a bus for the high-g accelerometer and the barometers is the fallback only
+   if wiring forces it.
+8. **The timing budget below is accepted as the target:** about 5.1 ms of the 10 ms frame, a fire latency
+   of about 15 ms; measured on the FlatSat (E4-2, E5-4).
+
+**Signal count for the decision:** 24 sensor SPI + 5 interrupts and IMU clock + 15 MCU link + 10
+supervisor (HB, MCU_RST_N and PWR_EN per channel, a shared FPGA_OK_N) + 11 pyro outputs and monitors + 2
+(CRC_ERROR, debug UART) = **67 FPGA pins**. The owner's EP2C5T144_V1.2 has 4 × 28 = 112 header positions,
+some of them power, ground and on-board parts: 67 fits, to be checked pin by pin (E3-2).
 
 ## Context
 
@@ -108,7 +143,7 @@ A second, smaller cost: the CAN controller in the FPGA, which ADR-03's block tab
 | timestamp | FPGA time of the sample trigger; the pressure carries its own |
 | sensor data | 3 IMUs, the high-g accelerometer, the barometer's raw counts; raw or after MVS (ADR-03, Q5) |
 | sensor status | per-sensor flags, MVS isolation result |
-| supervisor state | mode, which channel is active |
+| supervisor state | mode; the vote result per channel |
 | interlock state | liftoff latched, time since liftoff, electronic arm, per-channel permissive, fire pulse in progress |
 | pyro monitors | continuity and switch states as the FPGA reads them |
 | CRC | over the whole frame |
@@ -121,7 +156,7 @@ A second, smaller cost: the CAN controller in the FPGA, which ADR-03's block tab
 | echo of the input sequence number and input CRC | input-congruence check (ADR-02, F6) |
 | flight phase | the channel's phase; both channels' agreeing reports restore the interlock after a reconfiguration (ADR-02 §5) |
 | fire requests, per pyro channel | if carried in the frame (Q4) |
-| airbrake command | if airbrakes are fitted (ADR-01 decision 4) |
+| airbrake command | dropped: no airbrakes (ADR-01 decision 7) |
 | channel status | self-test result, F´ health, rate-group slips, the channel's own ADC continuity readings |
 | state copy (optional) | for rejoin after a power cycle (ADR-02 §6) |
 | CRC | over the whole frame |
@@ -153,6 +188,7 @@ flowchart TB
     hs --> em["e-match"]
     em --> lsa["low side A<br/>MCU A"]
     em --> lsb["low side B<br/>MCU B"]
+    em --> lsc["low side C<br/>MCU C"]
 ```
 
 The two low-side switches sit in parallel, one per MCU, which is ADR-02's "wired-OR": either MCU can
@@ -165,8 +201,8 @@ on Altus Metrum flight computers, chosen to fire an e-match reliably without dra
 | Signal | Direction | P1 count | Must read while the FPGA configures | Must read with the channel unpowered | Purpose |
 |---|---|---|---|---|---|
 | HB | MCU to FPGA | 2 | (FPGA input) | no toggle: a fault | heartbeat; F´'s Svc.Health strokes its watchdog output only while every pinged component answers [10] |
-| nERROR | MCU to FPGA | 2 | (FPGA input) | low, "error": a pull-down at the FPGA side | the TMS570's error-signalling module pin [1] |
-| ACTIVE_N | FPGA to MCU | 2 | high, "not active" | – | tells each channel whether its airbrake command is used |
+| nERROR (dropped with P2) | MCU to FPGA | 2 | (FPGA input) | low, "error": a pull-down at the FPGA side | the TMS570's error-signalling module pin [1] |
+| ACTIVE_N (dropped with P2) | FPGA to MCU | 2 | high, "not active" | – | tells each channel whether its airbrake command is used |
 | FPGA_OK_N | FPGA to MCU | 1 or 2 | high, "not OK" | – | the supervisor is configured and passed its self-check; arming waits for it |
 | MCU_RST_N | FPGA to MCU | 2 | high, "not in reset" | – | resets a channel; a reconfiguration must not reset the MCUs (ADR-02 §4) |
 | PWR_EN | FPGA to the channel's regulator | 2 | high, "on" | – | power-cycles a channel; a reconfiguration must not cut power |
@@ -305,3 +341,4 @@ this path, about 15 ms: small against the ±1.0 s apogee window. At 500 Hz the s
 |---|---|
 | 2026-11-22 | Scoped for the multirotor profile |
 | 2026-11-23 | Rescoped for the sounding rocket and FlatSat: frame period opened (100 Hz practice, barometer conversion time, R3), classical CAN reassessed at 100 Hz, DShot and ESC rows replaced by the fire chain lines, MCU_RST_N and PWR_EN default to "on" through a reconfiguration (the pull-down derivation dropped), nCONFIG ownership, back-powering and a signal count added |
+| 2026-12-12 | Owner decisions (Accepted): SPI point-to-point to three MCUs (CAN for later, SpaceWire out), FPGA time master at 100 Hz (4× inertial sampling later), fields as listed for P2, fire requests in the frame only, the line table without nERROR and ACTIVE_N with external resistors to the safe level, an external one-shot from CRC_ERROR to nCONFIG, one SPI bus per sensor, the 100 Hz timing budget as target; 67 FPGA pins |
